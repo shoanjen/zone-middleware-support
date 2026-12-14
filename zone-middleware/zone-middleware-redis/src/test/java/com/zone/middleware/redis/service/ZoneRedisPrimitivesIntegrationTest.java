@@ -45,8 +45,11 @@ class ZoneRedisPrimitivesIntegrationTest {
 
     @AfterAll
     void tearDown() {
-        stringTemplate.delete(List.of(PREFIX + "count", PREFIX + "ttl", PREFIX + "lock",
-                PREFIX + "absent", PREFIX + "exists"));
+        // setUp 因 Redis 不可达被 assumeTrue 跳过时模板为 null（@AfterAll 仍执行），须空守卫
+        if (stringTemplate != null) {
+            stringTemplate.delete(List.of(PREFIX + "count", PREFIX + "ttl", PREFIX + "lock",
+                    PREFIX + "absent", PREFIX + "exists"));
+        }
         if (factory != null) {
             factory.destroy();
         }
