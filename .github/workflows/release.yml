@@ -1,0 +1,42 @@
+# suite 构件发布：tag（v*）→ 构建（revision 取 tag 版本号）→ 发布到本仓库 GitHub Pages 托管的 Maven 仓库。
+# 仓库地址（下游 pom 引用）：https://shoanjen.github.io/zone-middleware-support/maven-repo
+# 依赖前提：仓库 Settings → Pages → Build and deployment → Source = GitHub Actions（仅首次配置）。
+# 集成测试自带 assumeTrue 可达守卫（无 MySQL/Redis 的环境自动跳过），CI 无需服务容器。
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Build and deploy to a staged Maven repository
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "Publishing zone-middleware-support $VERSION to the GitHub Pages Maven repository"
+          mvn -B -Drevision="$VERSION" deploy \
+            -DaltDeploymentRepository=pages::file://"$PWD"/maven-repo
+      - name: Stage the repository under /maven-repo
+        run: |
+          mkdir -p site
+          mv maven-repo site/maven-repo
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
